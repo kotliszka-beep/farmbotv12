@@ -11,22 +11,26 @@ jobs:
           distribution: 'microsoft'
       - name: Find the project and build it
         run: |
-          zip=$(ls farmhand*.zip 2>/dev/null | sort -V | tail -1)
+          echo "Files in the repository:"
+          find . -type f -not -path './.git/*' | head -50
+          zip=$(find . -iname '*.zip' -not -path './.git/*' | sort -V | tail -1)
+          mkdir mod
           if [ -n "$zip" ]; then
             echo "Unpacking $zip"
             unzip -q "$zip" -d mod
           else
-            mkdir mod
-            found=$(find . -name gradlew -not -path './mod/*' | head -1)
-            if [ -z "$found" ]; then
-              echo "No mod files here. Upload the farmhand zip first."
-              exit 1
-            fi
-            cp -r "$(dirname "$found")/." mod/
+            cp -r . /tmp/repo && cp -r /tmp/repo/. mod/
           fi
-          cd mod
+          found=$(find mod -name gradlew | head -1)
+          if [ -z "$found" ]; then
+            echo "No mod files found. See the file list above."
+            exit 1
+          fi
+          cd "$(dirname "$found")"
           bash ./gradlew build
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
       - uses: actions/upload-artifact@v7
         with:
           name: farmhand-jar
-          path: mod/build/libs/
+          path: out/
